@@ -2,7 +2,6 @@ name: Android APK
 
 on:
   push:
-    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Zip'i ac
+        run: unzip -q Jarvis-Android.zip
 
       - uses: actions/setup-node@v4
         with:
@@ -25,12 +27,35 @@ jobs:
 
       - uses: android-actions/setup-android@v3
 
-      - name: Bağımlılıkları kur
-        working-directory: frontend
+      - name: Bagimliliklari kur
+        working-directory: OpenJarvis-Android/frontend
         run: npm install --no-audit --no-fund
 
-      - name: Web arayüzünü derle
-        working-directory: frontend
+      - name: Web arayuzunu derle
+        working-directory: OpenJarvis-Android/frontend
         run: npm run build:android
 
-      - name: Android projesini oluştur
+      - name: Android projesini olustur
+        working-directory: OpenJarvis-Android/frontend
+        run: |
+          npx cap add android
+          pip install pillow
+          bash ../android-patch/apply.sh
+          npx cap sync android
+
+      - name: APK derle
+        working-directory: OpenJarvis-Android/frontend/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-APK
+          path: OpenJarvis-Android/frontend/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Release olustur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp OpenJarvis-Android/frontend/android/app/build/outputs/apk/debug/app-debug.apk Jarvis.apk
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest Jarvis.apk --title "Jarvis APK" --notes "Jarvis.apk indir ve kur"
